@@ -73,7 +73,8 @@
     options = options || {};
 
     var conversionPayload = {
-      'send_to': send_to_id
+      'send_to': send_to_id,
+      'transport_type': 'beacon'
     };
 
     if (typeof options.value !== 'undefined') {
@@ -88,12 +89,10 @@
       conversionPayload.transaction_id = options.transaction_id;
     }
 
-    // New-tab links: this page stays open, so the hit finishes in the
-    // background — just fire it and let the browser open the link itself.
-    // (Don't pre-open a blank tab and redirect it later: window.open() with
-    // "noopener" returns null, so the redirect lands on THIS tab instead,
-    // leaving the user on an empty tab with the site replaced by Agoda.)
-    if (target === '_blank') {
+    // New-tab and tel: links: fire via beacon and let the browser follow the
+    // link natively inside the user gesture so iOS/Android don't block the
+    // phone dialer and Agoda links open normally without hijacking this tab.
+    if (target === '_blank' || (typeof url === 'string' && url.indexOf('tel:') === 0)) {
       if (typeof gtag === 'function') {
         gtag('event', 'conversion', conversionPayload);
       }
@@ -233,7 +232,7 @@
     <div class="container">
       <div class="about-grid reveal">
         <div class="about-img">
-          <img src="images/hotel-exterior.png" alt="ภายนอกโรงแรม Hana House เชียงของ อาคารสไตล์มินิมอล" width="640" height="480" loading="lazy">
+          <img src="images/hotel-exterior.webp" alt="ภายนอกโรงแรม Hana House เชียงของ อาคารสไตล์มินิมอล" width="1200" height="605" loading="lazy">
         </div>
         <div>
           <p class="about-tag" data-i18n="about_tag">เกี่ยวกับเรา</p>
@@ -261,11 +260,11 @@
           <div class="card-label" data-i18n="room_standard">ห้อง Standard</div>
         </div>
         <div class="gallery-card">
-          <img src="images/hotel-bathroom.png" alt="ห้องน้ำสไตล์ลอฟท์ สะอาด ฝักบัว Rainfall" width="640" height="480" loading="lazy">
+          <img src="images/hotel-bathroom.webp" alt="ห้องน้ำสไตล์ลอฟท์ สะอาด ฝักบัว Rainfall" width="1200" height="1003" loading="lazy">
           <div class="card-label" data-i18n="room_bathroom">ห้องน้ำสะอาด</div>
         </div>
         <div class="gallery-card">
-          <img src="images/hotel-lobby.png" alt="พื้นที่ส่วนกลางของ Hana House เชียงของ" width="640" height="480" loading="lazy">
+          <img src="images/hotel-lobby.webp" alt="พื้นที่ส่วนกลางของ Hana House เชียงของ" width="900" height="1200" loading="lazy">
           <div class="card-label" data-i18n="room_common">พื้นที่ส่วนกลาง</div>
         </div>
       </div>
