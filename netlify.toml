@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 # Netlify Configuration for Hana House เชียงของ
 # Static site — no build step required
 
@@ -29,9 +31,39 @@
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
-# Redirect www to non-www (if custom domain is added later)
+# Redirect old Netlify subdomain and www to canonical custom domain
+[[redirects]]
+  from = "https://hana-house-ck.netlify.app/*"
+  to = "https://hanahousechiangkhong.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://hana-house-ck.netlify.app/*"
+  to = "https://hanahousechiangkhong.com/:splat"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "https://www.hana-house-ck.netlify.app/*"
-  to = "https://hana-house-ck.netlify.app/:splat"
+  to = "https://hanahousechiangkhong.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.hana-house-ck.netlify.app/*"
+  to = "https://hanahousechiangkhong.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.hanahousechiangkhong.com/*"
+  to = "https://hanahousechiangkhong.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.hanahousechiangkhong.com/*"
+  to = "https://hanahousechiangkhong.com/:splat"
   status = 301
   force = true
