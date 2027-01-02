@@ -36,7 +36,6 @@
       closeToast: 'ปิดการแจ้งเตือนรีวิว',
       closeSheet: 'ปิดหน้าต่างรีวิวเต็ม',
       verified: 'Verified Stay',
-      verbatim: '100% Verbatim Original',
       verifyOn: 'ตรวจสอบรีวิวจริงบน '
     },
     en: {
@@ -44,7 +43,6 @@
       closeToast: 'Dismiss review notification',
       closeSheet: 'Close full review',
       verified: 'Verified Stay',
-      verbatim: '100% Verbatim Original',
       verifyOn: 'Verify review on '
     },
     zh: {
@@ -52,7 +50,6 @@
       closeToast: '关闭评价提示',
       closeSheet: '关闭完整评价',
       verified: '已验证入住',
-      verbatim: '100% 原文展示',
       verifyOn: '查看真实评价 · '
     }
   };
@@ -106,9 +103,28 @@
     return a;
   }
 
+  function matchesLang(reviewLang, langKey) {
+    var r = String(reviewLang || '').toLowerCase();
+    if (!r || !langKey) return false;
+    return r === langKey || r.indexOf(langKey + '-') === 0;
+  }
+
+  function buildQueue(list, langKey) {
+    var primary = [];
+    var fallback = [];
+    for (var i = 0; i < list.length; i++) {
+      if (matchesLang(list[i].original_language, langKey)) {
+        primary.push(list[i]);
+      } else {
+        fallback.push(list[i]);
+      }
+    }
+    return shuffle(primary).concat(shuffle(fallback));
+  }
+
   function isUserTyping() {
     var el = document.activeElement;
-    if (!el) return false;
+    if (!el || el.id === 'lang-switcher') return false;
     var tag = (el.tagName || '').toUpperCase();
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
   }
@@ -154,7 +170,6 @@
       '      <div id="hh-sp-sh-title"></div>',
       '      <p id="hh-sp-sheet-body"></p>',
       '      <div id="hh-sp-sh-footmeta">',
-      '        <span id="hh-sp-sh-logid"></span>',
       '        <span id="hh-sp-sh-badge"></span>',
       '      </div>',
       '    </div>',
@@ -183,12 +198,15 @@
 
     if (!box || !bodyEl || !bar || !closeBtn || !sheet) return;
 
-    var queue = shuffle(reviews);
+    var currentLang = getLangKey();
+    var queue = buildQueue(reviews, currentLang);
+    var shownIds = {};
     var idx = 0;
     var shown = 0;
     var activeRev = null;
     var hideTimer = null;
     var nextTimer = null;
+    var topRaf = null;
     var remainingMs = CONFIG.displayMs;
     var startedAt = 0;
     var isVisible = false;
@@ -205,15 +223,43 @@
       document.getElementById('hh-sp-sh-badge').textContent = L.verified;
       if (activeRev) {
         sheetCta.textContent = L.verifyOn + activeRev.platform + ' ↗';
-        var langTag = activeRev.original_language ? ' (' + String(activeRev.original_language).toUpperCase() + ')' : '';
-        document.getElementById('hh-sp-sh-logid').textContent = 'Log ID: ' + activeRev.log_id + ' · ' + L.verbatim + langTag;
       }
     }
 
-    function syncMobileBarOffset() {
-      var mobileBar = document.getElementById('mobileActionBar');
-      var barVisible = !!(mobileBar && mobileBar.classList.contains('is-visible'));
-      box.classList.toggle('has-mobile-bar', barVisible);
+    function onLanguageChange() {
+      syncChromeLabels();
+      var nextLang = getLangKey();
+      if (nextLang !== currentLang) {
+        currentLang = nextLang;
+        var unshown = [];
+        var alreadyShown = [];
+        for (var i = 0; i < reviews.length; i++) {
+          if (shownIds[reviews[i].log_id]) alreadyShown.push(reviews[i]);
+          else unshown.push(reviews[i]);
+        }
+        queue = buildQueue(unshown, currentLang).concat(buildQueue(alreadyShown, currentLang));
+        idx = 0;
+      }
+    }
+
+    function syncMobileTopOffset() {
+      var navbar = document.getElementById('navbar');
+      var topPx = 12;
+      if (navbar) {
+        var rect = navbar.getBoundingClientRect();
+        if (rect.bottom > 0) {
+          topPx = Math.round(rect.bottom) + 10;
+        }
+      }
+      box.style.setProperty('--hh-sp-mobile-top', topPx + 'px');
+    }
+
+    function scheduleTopSync() {
+      if (topRaf) return;
+      topRaf = requestAnimationFrame(function () {
+        topRaf = null;
+        syncMobileTopOffset();
+      });
     }
 
     function updateOverflowHint(rawText) {
@@ -305,8 +351,6 @@
       }
 
       document.getElementById('hh-sp-sheet-body').textContent = r.text;
-      var langTag = r.original_language ? ' (' + String(r.original_language).toUpperCase() + ')' : '';
-      document.getElementById('hh-sp-sh-logid').textContent = 'Log ID: ' + r.log_id + ' · ' + L.verbatim + langTag;
       document.getElementById('hh-sp-sh-badge').textContent = L.verified;
 
       sheetCta.href = platformUrls[logoKey] || DEFAULT_URLS[logoKey] || DEFAULT_URLS.agoda;
@@ -340,6 +384,7 @@
 
       var r = queue[idx % queue.length];
       activeRev = r;
+      if (r && r.log_id) shownIds[r.log_id] = true;
       var logoKey = resolveLogoKey(r.platform);
       var compact = r.text.replace(/\s*\n\s*/g, ' ');
       var line = r.title ? '“' + r.title + '” — ' + compact : '“' + compact + '”';
@@ -351,7 +396,7 @@
       document.getElementById('hh-sp-quote').textContent = line;
 
       syncChromeLabels();
-      syncMobileBarOffset();
+      syncMobileTopOffset();
       box.style.transform = '';
       box.style.opacity = '';
       isPaused = false;
@@ -446,15 +491,12 @@
       else resumeTimer();
     });
 
-    // Observe #mobileActionBar visibility, body.nav-open, and <html lang>
+    // Keep mobile top toast cleanly positioned below sticky #navbar
+    window.addEventListener('scroll', scheduleTopSync, { passive: true });
+    window.addEventListener('resize', scheduleTopSync, { passive: true });
+
+    // Observe body.nav-open and <html lang>
     if ('MutationObserver' in window) {
-      var mobileBar = document.getElementById('mobileActionBar');
-      if (mobileBar) {
-        new MutationObserver(syncMobileBarOffset).observe(mobileBar, {
-          attributes: true,
-          attributeFilter: ['class']
-        });
-      }
       new MutationObserver(function () {
         if (isDrawerOpen()) pauseTimer();
         else resumeTimer();
@@ -462,7 +504,7 @@
         attributes: true,
         attributeFilter: ['class']
       });
-      new MutationObserver(syncChromeLabels).observe(document.documentElement, {
+      new MutationObserver(onLanguageChange).observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['lang']
       });
@@ -471,12 +513,12 @@
     var langSwitcher = document.getElementById('lang-switcher');
     if (langSwitcher) {
       langSwitcher.addEventListener('change', function () {
-        setTimeout(syncChromeLabels, 0);
+        setTimeout(onLanguageChange, 0);
       });
     }
 
     syncChromeLabels();
-    syncMobileBarOffset();
+    syncMobileTopOffset();
     nextTimer = setTimeout(showNext, CONFIG.initialDelayMs);
   }
 

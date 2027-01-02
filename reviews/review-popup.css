@@ -14,8 +14,7 @@
   --hh-sp-gold-light: #e2c992;
   --hh-sp-border: rgba(201, 169, 110, 0.28);
   --hh-sp-verified: #10b981;
-  --hh-sp-mobile-offset: 16px;
-  --hh-sp-mobile-offset-bar: 84px; /* #mobileActionBar (~70px) + 14px visual gap */
+  --hh-sp-mobile-top: 70px; /* Fallback below sticky .navbar; dynamically synced by JS */
 }
 
 #hh-social-proof,
@@ -29,8 +28,10 @@
 /* ---------- Floating Toast ---------- */
 #hh-social-proof {
   position: fixed;
-  left: 20px;
+  right: 20px;
+  left: auto;
   bottom: 20px;
+  top: auto;
   z-index: 150; /* Above #mobileActionBar (90), below .navbar (200) & drawer (1001) */
   width: 352px;
   max-width: calc(100vw - 24px);
@@ -54,8 +55,7 @@
   pointer-events: none;
   transition:
     opacity 0.28s ease,
-    transform 0.36s cubic-bezier(0.16, 1, 0.3, 1),
-    bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 #hh-social-proof.is-visible {
@@ -480,16 +480,17 @@ body.nav-open #hh-social-proof {
 
 @media (max-width: 768px) {
   #hh-social-proof {
+    top: max(calc(12px + env(safe-area-inset-top, 0px)), var(--hh-sp-mobile-top, 70px));
+    bottom: auto;
     left: 12px;
     right: 12px;
     width: auto;
     max-width: 440px;
     margin-inline: auto;
-    bottom: calc(var(--hh-sp-mobile-offset) + env(safe-area-inset-bottom, 0px));
+    transform: translateY(-18px) scale(0.97);
   }
-  /* Automatically lift above #mobileActionBar (active <=768px in style.css) */
-  #hh-social-proof.has-mobile-bar {
-    bottom: calc(var(--hh-sp-mobile-offset-bar) + env(safe-area-inset-bottom, 0px));
+  #hh-social-proof.is-visible {
+    transform: translateY(0) scale(1);
   }
   #hh-sp-body {
     font-size: 12px;
