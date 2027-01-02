@@ -1,0 +1,514 @@
+/* ==========================================================================
+   Hana House Chiang Khong — Isolated Social Proof Review Popup (v3.1 Final)
+   Theme: Soft Loft Dark + Gold (harmonized with style.css tokens)
+   Scope: Strictly isolated to #hh-social-proof & #hh-sp-sheet
+   ========================================================================== */
+
+:root {
+  --hh-sp-bg: rgba(24, 24, 24, 0.96);
+  --hh-sp-surface: #1a1a1a;
+  --hh-sp-surface-alt: #242424;
+  --hh-sp-text: #f0ece4;
+  --hh-sp-muted: #a8a29e;
+  --hh-sp-gold: #c9a96e;
+  --hh-sp-gold-light: #e2c992;
+  --hh-sp-border: rgba(201, 169, 110, 0.28);
+  --hh-sp-verified: #10b981;
+  --hh-sp-mobile-offset: 16px;
+  --hh-sp-mobile-offset-bar: 84px; /* #mobileActionBar (~70px) + 14px visual gap */
+}
+
+#hh-social-proof,
+#hh-social-proof *,
+#hh-sp-sheet,
+#hh-sp-sheet * {
+  box-sizing: border-box;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Noto Sans Thai', sans-serif;
+}
+
+/* ---------- Floating Toast ---------- */
+#hh-social-proof {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 150; /* Above #mobileActionBar (90), below .navbar (200) & drawer (1001) */
+  width: 352px;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  background: var(--hh-sp-bg);
+  color: var(--hh-sp-text);
+  border: 1px solid var(--hh-sp-border);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  touch-action: pan-y; /* Preserve native vertical scrolling; JS handles horizontal swipe */
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity 0.28s ease,
+    transform 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#hh-social-proof.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+#hh-social-proof.is-dragging {
+  transition: none !important;
+}
+
+/* Hide cleanly whenever the mobile navigation drawer is open */
+body.nav-open #hh-social-proof {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#hh-sp-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 46px 12px 14px;
+  margin: 0;
+}
+
+/* White Brand Tile in all themes so Agoda/Trip/Google logos stay crisp */
+#hh-sp-logo-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+}
+
+#hh-sp-logo-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  margin: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+#hh-sp-logo-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hh-sp-verified {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--hh-sp-verified);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px #181818;
+}
+
+#hh-sp-content {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+}
+
+#hh-sp-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 4px 0;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--hh-sp-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hh-sp-stars {
+  color: var(--hh-sp-gold);
+  letter-spacing: -1px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+#hh-sp-score {
+  color: var(--hh-sp-gold-light);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+#hh-sp-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hh-sp-body {
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--hh-sp-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#hh-sp-author {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+#hh-sp-more {
+  display: none;
+  margin: 4px 0 0 0;
+  padding: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--hh-sp-gold);
+}
+
+#hh-sp-more.is-shown {
+  display: inline-block;
+}
+
+/* 44x44px Mobile-Friendly Hit Target */
+#hh-sp-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hh-sp-muted);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+#hh-sp-close:hover,
+#hh-sp-close:focus-visible {
+  color: var(--hh-sp-text);
+  outline: none;
+}
+
+#hh-sp-close-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+}
+
+#hh-sp-close:hover #hh-sp-close-icon,
+#hh-sp-close:focus-visible #hh-sp-close-icon {
+  background: rgba(201, 169, 110, 0.14);
+}
+
+#hh-sp-track {
+  height: 2.5px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#hh-sp-bar {
+  height: 100%;
+  width: 0%;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(90deg, var(--hh-sp-gold), var(--hh-sp-gold-light));
+  transition-property: width;
+  transition-timing-function: linear;
+}
+
+/* ---------- Full Verbatim Bottom Sheet / Modal ---------- */
+#hh-sp-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1100; /* Above .navbar (200) & drawer (1001) when user explicitly taps */
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+#hh-sp-sheet.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#hh-sp-sheet-panel {
+  width: 100%;
+  max-width: 500px;
+  max-height: 84dvh;
+  background: var(--hh-sp-surface);
+  color: var(--hh-sp-text);
+  border-top: 1px solid var(--hh-sp-border);
+  border-radius: 24px 24px 0 0;
+  padding: 14px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+  transform: translateY(100%);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#hh-sp-sheet.is-open #hh-sp-sheet-panel {
+  transform: translateY(0);
+}
+
+#hh-sp-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(201, 169, 110, 0.35);
+  margin: 0 auto 14px auto;
+  flex-shrink: 0;
+}
+
+#hh-sp-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px 0;
+  flex-shrink: 0;
+}
+
+#hh-sp-sheet-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+#hh-sp-sh-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+#hh-sp-sh-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hh-sp-sh-author {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+  margin: 0 0 2px 0;
+}
+
+#hh-sp-sh-meta {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--hh-sp-muted);
+  margin: 0;
+}
+
+#hh-sp-sh-close {
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--hh-sp-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#hh-sp-sh-close:hover,
+#hh-sp-sh-close:focus-visible {
+  background: rgba(201, 169, 110, 0.14);
+  color: var(--hh-sp-text);
+  outline: none;
+}
+
+#hh-sp-sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  padding-right: 2px;
+}
+
+#hh-sp-sh-title {
+  display: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--hh-sp-gold-light);
+  margin: 0 0 8px 0;
+}
+
+#hh-sp-sheet-body {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--hh-sp-text);
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+#hh-sp-sh-footmeta {
+  margin: 14px 0 0 0;
+  padding: 10px 0 0 0;
+  border-top: 1px solid rgba(201, 169, 110, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--hh-sp-muted);
+}
+
+#hh-sp-sh-badge {
+  color: var(--hh-sp-verified);
+  font-weight: 600;
+}
+
+#hh-sp-sheet-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 16px 0 0 0;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: var(--hh-sp-gold);
+  color: #0f0f0f;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+#hh-sp-sheet-cta:hover,
+#hh-sp-sheet-cta:focus-visible {
+  background: var(--hh-sp-gold-light);
+  outline: none;
+}
+
+/* ---------- Responsive Rules (Synced with style.css 768px breakpoint) ---------- */
+@media (min-width: 769px) {
+  #hh-sp-sheet {
+    align-items: center;
+    padding: 20px;
+  }
+  #hh-sp-sheet-panel {
+    border-radius: 20px;
+    border: 1px solid var(--hh-sp-border);
+    padding: 20px 24px 24px;
+    transform: translateY(16px) scale(0.98);
+  }
+  #hh-sp-sheet.is-open #hh-sp-sheet-panel {
+    transform: translateY(0) scale(1);
+  }
+  #hh-sp-sheet-handle {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  #hh-social-proof {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 440px;
+    margin-inline: auto;
+    bottom: calc(var(--hh-sp-mobile-offset) + env(safe-area-inset-bottom, 0px));
+  }
+  /* Automatically lift above #mobileActionBar (active <=768px in style.css) */
+  #hh-social-proof.has-mobile-bar {
+    bottom: calc(var(--hh-sp-mobile-offset-bar) + env(safe-area-inset-bottom, 0px));
+  }
+  #hh-sp-body {
+    font-size: 12px;
+    line-height: 1.46;
+  }
+}
+
+/* Hide on very short landscape mobile viewports so it never covers content */
+@media (max-height: 430px) {
+  #hh-social-proof {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hh-social-proof,
+  #hh-sp-bar,
+  #hh-sp-sheet,
+  #hh-sp-sheet-panel {
+    transition: none !important;
+  }
+}
