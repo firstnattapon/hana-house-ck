@@ -243,7 +243,9 @@
       }
     }
 
+    var lastTopPx = -1;
     function syncMobileTopOffset() {
+      if (!isMobileBarMode()) return;
       var navbar = document.getElementById('navbar');
       var topPx = 12;
       if (navbar) {
@@ -252,11 +254,14 @@
           topPx = Math.round(rect.bottom) + 10;
         }
       }
-      box.style.setProperty('--hh-sp-mobile-top', topPx + 'px');
+      if (topPx !== lastTopPx) {
+        lastTopPx = topPx;
+        box.style.setProperty('--hh-sp-mobile-top', topPx + 'px');
+      }
     }
 
     function scheduleTopSync() {
-      if (topRaf) return;
+      if (topRaf || !isMobileBarMode()) return;
       topRaf = requestAnimationFrame(function () {
         topRaf = null;
         syncMobileTopOffset();
@@ -277,22 +282,34 @@
       closeBtn.tabIndex = visible ? 0 : -1;
     }
 
-    function scheduleHide(ms) {
+    var currentBarRatio = 1;
+    var barStartRatio = 1;
+    var barTotalMs = CONFIG.displayMs;
+
+    function setBarScale(ratio, durationMs) {
+      var clamped = Math.max(0, Math.min(1, ratio));
+      bar.style.transitionDuration = durationMs + 'ms';
+      bar.style.transform = 'scaleX(' + clamped.toFixed(4) + ') translateZ(0)';
+    }
+
+    function scheduleHide(ms, startRatio) {
       clearTimeout(hideTimer);
       remainingMs = ms;
+      barTotalMs = ms;
       startedAt = Date.now();
-      var pct = Math.max(0, Math.min(100, (ms / CONFIG.displayMs) * 100));
-      bar.style.transitionDuration = '0ms';
-      bar.style.width = pct + '%';
+      var ratio = typeof startRatio === 'number'
+        ? Math.max(0, Math.min(1, startRatio))
+        : Math.max(0, Math.min(1, ms / CONFIG.displayMs));
+      barStartRatio = ratio;
+      currentBarRatio = ratio;
 
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          if (!isPaused && isVisible && !sheetOpen && !document.hidden && !isDrawerOpen()) {
-            bar.style.transitionDuration = ms + 'ms';
-            bar.style.width = '0%';
-          }
-        });
-      });
+      setBarScale(ratio, 0);
+      // Commit start transform across Blink/WebKit/Gecko before starting GPU transition
+      void window.getComputedStyle(bar).transform;
+
+      if (!isPaused && isVisible && !sheetOpen && !document.hidden && !isDrawerOpen()) {
+        setBarScale(0, ms);
+      }
 
       hideTimer = setTimeout(function () {
         setToastVisible(false);
@@ -306,16 +323,17 @@
       if (!isVisible || isPaused) return;
       isPaused = true;
       clearTimeout(hideTimer);
-      remainingMs = Math.max(900, remainingMs - (Date.now() - startedAt));
-      var pct = Math.max(0, Math.min(100, (remainingMs / CONFIG.displayMs) * 100));
-      bar.style.transitionDuration = '0ms';
-      bar.style.width = pct + '%';
+      var elapsed = Math.max(0, Date.now() - startedAt);
+      var fracElapsed = barTotalMs > 0 ? Math.min(1, elapsed / barTotalMs) : 1;
+      currentBarRatio = Math.max(0, barStartRatio * (1 - fracElapsed));
+      remainingMs = Math.max(900, remainingMs - elapsed);
+      setBarScale(currentBarRatio, 0);
     }
 
     function resumeTimer() {
       if (!isVisible || !isPaused || sheetOpen || document.hidden || isDrawerOpen() || dismissed) return;
       isPaused = false;
-      scheduleHide(remainingMs);
+      scheduleHide(remainingMs, currentBarRatio);
     }
 
     function dismissAll() {
@@ -539,7 +557,7 @@
 
     // Keep mobile top toast cleanly positioned below sticky #navbar & check activation on scroll/resize
     window.addEventListener('scroll', function () {
-      scheduleTopSync();
+      if (isVisible) scheduleTopSync();
       if (!activated && isMobileBarMode() && isMobileBarVisible()) {
         tryActivate(CONFIG.mobileActivateDelayMs);
       }

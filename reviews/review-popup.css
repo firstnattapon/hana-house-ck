@@ -53,6 +53,8 @@
   touch-action: pan-y; /* Preserve native vertical scrolling; JS handles horizontal swipe */
   opacity: 0;
   transform: translateY(18px) scale(0.97);
+  will-change: transform, opacity;
+  contain: layout style paint;
   pointer-events: none;
   transition:
     opacity 0.28s ease,
@@ -258,16 +260,22 @@ body.nav-open #hh-social-proof {
   width: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  contain: layout style paint;
   background: rgba(255, 255, 255, 0.08);
 }
 
 #hh-sp-bar {
   height: 100%;
-  width: 0%;
+  width: 100%;
   margin: 0;
   padding: 0;
   background: linear-gradient(90deg, var(--hh-sp-gold), var(--hh-sp-gold-light));
-  transition-property: width;
+  transform-origin: left center;
+  transform: scaleX(0) translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
+  transition-property: transform;
   transition-timing-function: linear;
 }
 
