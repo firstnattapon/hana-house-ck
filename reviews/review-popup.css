@@ -32,7 +32,7 @@
   left: auto;
   bottom: 20px;
   top: auto;
-  z-index: 150; /* Above #mobileActionBar (90), below .navbar (200) & drawer (1001) */
+  z-index: 250; /* Above .navbar (200) & #mobileActionBar (90), below drawer (1000/1001) & sheet (1100) */
   width: 352px;
   max-width: calc(100vw - 24px);
   margin: 0;
@@ -48,6 +48,7 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   cursor: pointer;
   touch-action: pan-y; /* Preserve native vertical scrolling; JS handles horizontal swipe */
   opacity: 0;
@@ -110,6 +111,19 @@ body.nav-open #hh-social-proof {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+#hh-sp-logo-box[data-platform="trip"],
+#hh-sp-sh-logo[data-platform="trip"] {
+  background: #2346ff;
+  border-color: rgba(255, 255, 255, 0.2);
+  padding: 0;
+  overflow: hidden;
+}
+
+#hh-sp-logo-box[data-platform="agoda"],
+#hh-sp-sh-logo[data-platform="agoda"] {
+  padding: 3px;
 }
 
 #hh-sp-verified {
@@ -284,6 +298,7 @@ body.nav-open #hh-social-proof {
 #hh-sp-sheet-panel {
   width: 100%;
   max-width: 500px;
+  max-height: 84vh;
   max-height: 84dvh;
   background: var(--hh-sp-surface);
   color: var(--hh-sp-text);

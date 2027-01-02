@@ -19,6 +19,7 @@
   var CONFIG = {
     logUrl: 'reviews/reviews-log.json',
     initialDelayMs: 12000,
+    mobileActivateDelayMs: 1800,
     displayMs: 6000,
     intervalMs: 25000,
     maxPerSession: 4,
@@ -56,8 +57,8 @@
 
   var PLATFORM_LOGOS = {
     google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>',
-    agoda: '<svg viewBox="0 0 32 32" aria-hidden="true"><text x="16" y="16" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="11" fill="#1e293b">agoda</text><circle cx="6.5" cy="23.5" r="2.3" fill="#EF4444"/><circle cx="11.2" cy="23.5" r="2.3" fill="#F59E0B"/><circle cx="16" cy="23.5" r="2.3" fill="#10B981"/><circle cx="20.8" cy="23.5" r="2.3" fill="#8B5CF6"/><circle cx="25.5" cy="23.5" r="2.3" fill="#0EA5E9"/></svg>',
-    trip: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#287DFA"/><path d="M9 17.5c0-4 3.2-7.2 7.2-7.2 2.4 0 4.6 1.2 5.9 3.1l-2.3 1.4c-.8-1.1-2.1-1.8-3.6-1.8-2.5 0-4.5 2-4.5 4.5s2 4.5 4.5 4.5c1.5 0 2.9-.7 3.7-1.9l2.3 1.4c-1.3 2-3.5 3.2-6 3.2-4 0-7.2-3.2-7.2-7.2z" fill="#fff"/><circle cx="21.5" cy="17.5" r="2.2" fill="#FFB400"/></svg>',
+    agoda: '<svg viewBox="0 0 120 72" aria-hidden="true"><g fill="none" stroke="#1F1F1F" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="27" r="7.5"/><path d="M23.5 27v7.5"/><circle cx="38" cy="27" r="7.5"/><path d="M45.5 27v9a7.5 7.5 0 0 1-13 5"/><circle cx="60" cy="27" r="7.5"/><circle cx="82" cy="27" r="7.5"/><path d="M89.5 11.5v23"/><circle cx="104" cy="27" r="7.5"/><path d="M111.5 27v7.5"/></g><circle cx="16" cy="56" r="5.5" fill="#EE2225"/><circle cx="38" cy="56" r="5.5" fill="#F69E1D"/><circle cx="60" cy="56" r="5.5" fill="#19AC5B"/><circle cx="82" cy="56" r="5.5" fill="#814FA0"/><circle cx="104" cy="56" r="5.5" fill="#0099D8"/></svg>',
+    trip: '<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2346FF"/><path fill="#FFFFFF" d="M15 34.4h20.8v5.6h-7.3v20.2h-6.2V40H15v-5.6z"/><path fill="#FFFFFF" d="M35.4 42.6h5.5v3.2c1.2-2.2 3.2-3.5 6.1-3.5h.6v5.8h-.9c-3.4 0-5.5 1.8-5.5 5.4v6.7h-5.8V42.6z"/><circle cx="52.7" cy="36.5" r="3.2" fill="#FFFFFF"/><rect x="49.8" y="42.6" width="5.8" height="17.6" fill="#FFFFFF"/><path fill="#FFFFFF" fill-rule="evenodd" d="M59.8 42.6h5.6v2.2c1.4-1.7 3.5-2.6 6-2.6 4.9 0 8.6 3.9 8.6 9.2s-3.7 9.2-8.6 9.2c-2.4 0-4.4-.9-5.8-2.4v10.2h-5.8V42.6zm10 4.2c-2.6 0-4.5 2-4.5 4.6s1.9 4.6 4.5 4.6 4.5-2 4.5-4.6-1.9-4.6-4.5-4.6z"/><circle cx="86.5" cy="57.5" r="3.7" fill="#FFB400"/></svg>',
     booking: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#003580"/><text x="14.5" y="22.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#ffffff">B</text><circle cx="23.5" cy="21" r="2.2" fill="#009FE3"/></svg>'
   };
 
@@ -327,15 +328,43 @@
       } catch (e) {}
     }
 
+    var activated = false;
+    var sheetOpenedAt = 0;
+
+    function isMobileBarMode() {
+      var mobileBar = document.getElementById('mobileActionBar');
+      if (!mobileBar) return false;
+      if (typeof window.matchMedia === 'function') {
+        return window.matchMedia('(max-width: 768px)').matches;
+      }
+      return window.innerWidth <= 768;
+    }
+
+    function isMobileBarVisible() {
+      var mobileBar = document.getElementById('mobileActionBar');
+      return !!(mobileBar && mobileBar.classList.contains('is-visible'));
+    }
+
+    function tryActivate(delayMs) {
+      if (activated || dismissed) return;
+      if (isMobileBarMode() && !isMobileBarVisible()) return;
+      activated = true;
+      clearTimeout(nextTimer);
+      nextTimer = setTimeout(showNext, delayMs);
+    }
+
     function openSheet(r) {
       if (!r) return;
       lastFocusedEl = document.activeElement;
       sheetOpen = true;
+      sheetOpenedAt = Date.now();
       pauseTimer();
 
       var L = getLabels();
       var logoKey = resolveLogoKey(r.platform);
-      document.getElementById('hh-sp-sh-logo').innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
+      var shLogo = document.getElementById('hh-sp-sh-logo');
+      shLogo.setAttribute('data-platform', logoKey);
+      shLogo.innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
       document.getElementById('hh-sp-sh-author').textContent = r.author + (r.country ? ' (' + r.country + ')' : '');
 
       var metaParts = [r.platform, formatScore(r.rating, r.scale), r.date];
@@ -359,7 +388,11 @@
       sheet.classList.add('is-open');
       sheet.setAttribute('aria-hidden', 'false');
       setTimeout(function () {
-        try { sheetCloseBtn.focus(); } catch (e) {}
+        try {
+          sheetCloseBtn.focus({ preventScroll: true });
+        } catch (e) {
+          try { sheetCloseBtn.focus(); } catch (err) {}
+        }
       }, 60);
     }
 
@@ -369,7 +402,9 @@
       sheet.classList.remove('is-open');
       sheet.setAttribute('aria-hidden', 'true');
       if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-        try { lastFocusedEl.focus(); } catch (e) {}
+        try { lastFocusedEl.focus({ preventScroll: true }); } catch (e) {
+          try { lastFocusedEl.focus(); } catch (err) {}
+        }
       }
       lastFocusedEl = null;
       resumeTimer();
@@ -377,6 +412,10 @@
 
     function showNext() {
       if (dismissed || shown >= CONFIG.maxPerSession) return;
+      if (shown === 0 && isMobileBarMode() && !isMobileBarVisible()) {
+        activated = false;
+        return;
+      }
       if (document.hidden || isUserTyping() || isDrawerOpen() || sheetOpen) {
         nextTimer = setTimeout(showNext, 4000);
         return;
@@ -389,7 +428,9 @@
       var compact = r.text.replace(/\s*\n\s*/g, ' ');
       var line = r.title ? '“' + r.title + '” — ' + compact : '“' + compact + '”';
 
-      document.getElementById('hh-sp-logo-box').innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
+      var logoBox = document.getElementById('hh-sp-logo-box');
+      logoBox.setAttribute('data-platform', logoKey);
+      logoBox.innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
       document.getElementById('hh-sp-score').textContent = formatScore(r.rating, r.scale);
       document.getElementById('hh-sp-sub').textContent = '· ' + r.platform + (r.date ? ' · ' + r.date : '');
       document.getElementById('hh-sp-author').textContent = r.author + ':';
@@ -420,13 +461,12 @@
       if (e.pointerType === 'mouse') resumeTimer();
     });
 
-    // Horizontal-only Swipe-to-Dismiss + Tap-to-Expand (never fights native vertical scroll)
-    var sx = 0, sy = 0, dx = 0, dy = 0, tracking = false, swipeLocked = false, moved = false;
+    // Horizontal-only Swipe-to-Dismiss (never fights native vertical scroll or mobile tap)
+    var sx = 0, sy = 0, dx = 0, dy = 0, tracking = false, swipeLocked = false, lastSwipeAt = 0;
     box.addEventListener('pointerdown', function (e) {
       if (e.target === closeBtn || closeBtn.contains(e.target) || !isVisible) return;
       tracking = true;
       swipeLocked = false;
-      moved = false;
       dx = 0;
       dy = 0;
       sx = e.clientX;
@@ -437,9 +477,8 @@
       if (!tracking) return;
       dx = e.clientX - sx;
       dy = e.clientY - sy;
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
 
-      if (!swipeLocked && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (!swipeLocked && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
         swipeLocked = true;
         box.classList.add('is-dragging');
         try { box.setPointerCapture(e.pointerId); } catch (err) {}
@@ -458,19 +497,26 @@
       swipeLocked = false;
       box.classList.remove('is-dragging');
       if (wasLocked) {
+        lastSwipeAt = Date.now();
         try { box.releasePointerCapture(e.pointerId); } catch (err) {}
       }
       box.style.transform = '';
       box.style.opacity = '';
       if (wasLocked && Math.abs(dx) > 48) {
         dismissAll();
-      } else if (!moved && e.type === 'pointerup') {
-        openSheet(activeRev);
       }
     }
 
     box.addEventListener('pointerup', finishPointer);
     box.addEventListener('pointercancel', finishPointer);
+
+    // Native click for Tap-to-Expand (prevents iOS/mobile ghost click closing backdrop)
+    box.addEventListener('click', function (e) {
+      if (e.target === closeBtn || closeBtn.contains(e.target) || !isVisible) return;
+      if (Date.now() - lastSwipeAt < 400) return;
+      e.stopPropagation();
+      openSheet(activeRev);
+    });
 
     closeBtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -479,7 +525,7 @@
 
     sheetCloseBtn.addEventListener('click', closeSheet);
     sheet.addEventListener('click', function (e) {
-      if (e.target === sheet) closeSheet();
+      if (e.target === sheet && Date.now() - sheetOpenedAt > 300) closeSheet();
     });
 
     document.addEventListener('keydown', function (e) {
@@ -491,12 +537,37 @@
       else resumeTimer();
     });
 
-    // Keep mobile top toast cleanly positioned below sticky #navbar
-    window.addEventListener('scroll', scheduleTopSync, { passive: true });
-    window.addEventListener('resize', scheduleTopSync, { passive: true });
+    // Keep mobile top toast cleanly positioned below sticky #navbar & check activation on scroll/resize
+    window.addEventListener('scroll', function () {
+      scheduleTopSync();
+      if (!activated && isMobileBarMode() && isMobileBarVisible()) {
+        tryActivate(CONFIG.mobileActivateDelayMs);
+      }
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      scheduleTopSync();
+      if (!activated) {
+        if (!isMobileBarMode()) {
+          tryActivate(CONFIG.initialDelayMs);
+        } else if (isMobileBarVisible()) {
+          tryActivate(CONFIG.mobileActivateDelayMs);
+        }
+      }
+    }, { passive: true });
 
-    // Observe body.nav-open and <html lang>
+    // Observe #mobileActionBar (activation gate on mobile), body.nav-open, and <html lang>
     if ('MutationObserver' in window) {
+      var mobileBar = document.getElementById('mobileActionBar');
+      if (mobileBar) {
+        new MutationObserver(function () {
+          if (isMobileBarVisible()) {
+            tryActivate(CONFIG.mobileActivateDelayMs);
+          }
+        }).observe(mobileBar, {
+          attributes: true,
+          attributeFilter: ['class']
+        });
+      }
       new MutationObserver(function () {
         if (isDrawerOpen()) pauseTimer();
         else resumeTimer();
@@ -519,7 +590,13 @@
 
     syncChromeLabels();
     syncMobileTopOffset();
-    nextTimer = setTimeout(showNext, CONFIG.initialDelayMs);
+    if (isMobileBarMode()) {
+      if (isMobileBarVisible()) {
+        tryActivate(CONFIG.mobileActivateDelayMs);
+      }
+    } else {
+      tryActivate(CONFIG.initialDelayMs);
+    }
   }
 
   function boot() {
