@@ -25,14 +25,25 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="th_TH">
 
-  <!-- Fonts -->
+  <!-- Resource Hints & LCP Preload -->
+  <link rel="preload" as="image" href="images/hero/hero-room-1.jpg" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="dns-prefetch" href="https://www.googletagmanager.com">
 
-  <!-- Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=5">
-  <link rel="stylesheet" href="reviews/review-popup.css?v=4">
+  <!-- Fonts (non-render-blocking with display=swap) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" media="print" onload="this.onload=null;this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"></noscript>
+
+  <!-- Stylesheets (critical style.css blocking; deferred widget CSS non-blocking) -->
+  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="preload" as="style" href="reviews/review-popup.css?v=4">
+  <link id="hh-sp-css" rel="stylesheet" href="reviews/review-popup.css?v=4" media="print" onload="this.onload=null;this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="reviews/review-popup.css?v=4">
+    <style>.reveal{opacity:1;transform:none}</style>
+  </noscript>
 
   <!-- Structured Data: LocalBusiness -->
   <script type="application/ld+json">
@@ -104,7 +115,9 @@
     // phone dialer and Agoda links open normally without hijacking this tab.
     if (target === '_blank' || (typeof url === 'string' && url.indexOf('tel:') === 0)) {
       if (typeof gtag === 'function') {
-        gtag('event', 'conversion', conversionPayload);
+        try {
+          gtag('event', 'conversion', conversionPayload);
+        } catch (_) {}
       }
       return true;
     }
@@ -113,7 +126,7 @@
     var navigate = function () {
       if (navigated) return;
       navigated = true;
-      if (typeof url !== 'undefined' && url) {
+      if (typeof url === 'string' && url.length > 0) {
         window.location = url;
       }
     };
@@ -121,13 +134,17 @@
     conversionPayload.event_callback = navigate;
     conversionPayload.event_timeout = 1000;
 
-    // Fallback: navigate after 1s even if gtag callback never fires
+    // Fallback: navigate after 1.2s even if gtag callback never fires
     // (e.g. ad blocker, script load failure, slow network)
     setTimeout(navigate, 1200);
 
     // Try to fire conversion tracking
     if (typeof gtag === 'function') {
-      gtag('event', 'conversion', conversionPayload);
+      try {
+        gtag('event', 'conversion', conversionPayload);
+      } catch (_) {
+        navigate();
+      }
     } else {
       // gtag not available (blocked/not loaded), navigate immediately
       navigate();
@@ -209,17 +226,17 @@
       </div>
       <div class="hero-slide">
         <picture>
-          <img src="images/hero/hero-room-2.jpg" alt="เตียงนอนผ้าปูสีขาว ผนังปูนเปลือย และโคมไฟหลอดเอดิสัน ในห้องพัก Hana House เชียงของ" width="2048" height="1538" fetchpriority="low" decoding="async">
+          <img src="images/hero/hero-room-2.jpg" alt="เตียงนอนผ้าปูสีขาว ผนังปูนเปลือย และโคมไฟหลอดเอดิสัน ในห้องพัก Hana House เชียงของ" width="2048" height="1538" loading="lazy" fetchpriority="low" decoding="async">
         </picture>
       </div>
       <div class="hero-slide">
         <picture>
-          <img src="images/hero/hero-room-3.jpg" alt="มุมห้องพัก Hana House เชียงของ เตียงนอน โต๊ะข้างเตียง และห้องน้ำในตัวพร้อมกระจกไฟ LED" width="2048" height="1538" fetchpriority="low" decoding="async">
+          <img src="images/hero/hero-room-3.jpg" alt="มุมห้องพัก Hana House เชียงของ เตียงนอน โต๊ะข้างเตียง และห้องน้ำในตัวพร้อมกระจกไฟ LED" width="2048" height="1538" loading="lazy" fetchpriority="low" decoding="async">
         </picture>
       </div>
       <div class="hero-slide">
         <picture>
-          <img src="images/hero/hero-room-4.jpg" alt="ห้องพัก Hana House เชียงของ ยามค่ำ Smart TV และประตูเปิดออกสู่สนามหญ้าที่มีไฟส่องทาง" width="2048" height="1197" fetchpriority="low" decoding="async">
+          <img src="images/hero/hero-room-4.jpg" alt="ห้องพัก Hana House เชียงของ ยามค่ำ Smart TV และประตูเปิดออกสู่สนามหญ้าที่มีไฟส่องทาง" width="2048" height="1197" loading="lazy" fetchpriority="low" decoding="async">
         </picture>
       </div>
       <div class="hero-overlay"></div>
@@ -270,7 +287,7 @@
     <div class="container">
       <div class="about-grid reveal">
         <div class="about-img">
-          <img src="images/hotel-exterior.webp" alt="ภายนอกโรงแรม Hana House เชียงของ อาคารสไตล์มินิมอล" width="1200" height="605" loading="lazy">
+          <img src="images/hotel-exterior.webp" alt="ภายนอกโรงแรม Hana House เชียงของ อาคารสไตล์มินิมอล" width="1200" height="605" loading="lazy" decoding="async">
         </div>
         <div>
           <p class="about-tag" data-i18n="about_tag">เกี่ยวกับเรา</p>
@@ -278,7 +295,7 @@
           <p data-i18n="about_p1">Hana House เชียงของ เป็นโรงแรมบูติกที่ออกแบบด้วยแนวคิด Soft Loft ผสานความดิบของผนังปูนเปลือยเข้ากับความอบอุ่นของไม้ระแนง WPC และแสงไฟ Warm-white สร้างบรรยากาศที่ผ่อนคลายและมีเอกลักษณ์เฉพาะตัว</p>
           <p data-i18n="about_p2">ตั้งอยู่ใจกลางอำเภอเชียงของ จังหวัดเชียงราย ใกล้กับด่านพรมแดนไทย-ลาว (สะพานมิตรภาพไทย-ลาว แห่งที่ 4) เหมาะสำหรับนักเดินทางที่ต้องการที่พักสะดวกสบาย ทั้งสำหรับการท่องเที่ยวและการเดินทางข้ามแดน</p>
           <p data-i18n="about_p3">ทุกห้องพักได้รับการดูแลอย่างพิถีพิถัน พร้อมสิ่งอำนวยความสะดวกครบครัน ด้วยบริการเปิดต้อนรับตลอด 24 ชั่วโมง คุณสามารถเช็คอินได้ทุกเวลาอย่างสะดวกสบาย</p>
-          <a href="tel:0626630332" class="btn btn-primary" id="about-call-btn" style="margin-top:.5rem" onclick="return trackCall('tel:0626630332');">
+          <a href="tel:0626630332" class="btn btn-primary about-cta-btn" id="about-call-btn" onclick="return trackCall('tel:0626630332');">
             <svg class="icon-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             <span data-i18n="about_cta">โทร 062-663-0332</span>
           </a>
@@ -288,24 +305,24 @@
   </section>
 
   <!-- Rooms / Gallery -->
-  <section class="section-pad" id="rooms" style="background:var(--clr-surface)">
+  <section class="section-pad section-surface" id="rooms">
     <div class="container">
-      <div class="text-center reveal" style="margin-bottom:2rem">
+      <div class="text-center reveal section-head">
         <p class="about-tag" data-i18n="rooms_tag">ห้องพักของเรา</p>
-        <h2 style="font-family:var(--font-heading);font-size:clamp(1.6rem,3vw,2.4rem)" data-i18n="rooms_title">ห้องพักสไตล์มินิมอล ดีไซน์ Soft Loft</h2>
-        <p style="color:var(--clr-text-muted);max-width:560px;margin:.8rem auto 0" data-i18n="rooms_desc">ห้องพักออกแบบอย่างพิถีพิถัน เน้นความสะอาด สะดวกสบาย ตกแต่งด้วยโทนสีอบอุ่น ผนังปูนเปลือยคู่กับไม้ระแนงและแสงไฟ Warm-white</p>
+        <h2 class="section-title" data-i18n="rooms_title">ห้องพักสไตล์มินิมอล ดีไซน์ Soft Loft</h2>
+        <p class="section-desc" data-i18n="rooms_desc">ห้องพักออกแบบอย่างพิถีพิถัน เน้นความสะอาด สะดวกสบาย ตกแต่งด้วยโทนสีอบอุ่น ผนังปูนเปลือยคู่กับไม้ระแนงและแสงไฟ Warm-white</p>
       </div>
       <div class="gallery-grid reveal" id="galleryGrid">
         <div class="gallery-card">
-          <img src="images/hotel-lobby.webp" alt="พื้นที่ส่วนกลางของ Hana House เชียงของ" width="900" height="1200" loading="lazy">
+          <img src="images/hotel-lobby.webp" alt="พื้นที่ส่วนกลางของ Hana House เชียงของ" width="900" height="1200" loading="lazy" decoding="async">
           <div class="card-label" data-i18n="room_common">พื้นที่ส่วนกลาง</div>
         </div>
         <div class="gallery-card">
-          <img src="images/hotel-bathroom.webp" alt="ห้องน้ำสไตล์ลอฟท์ สะอาด ฝักบัว Rainfall" width="1200" height="1003" loading="lazy">
+          <img src="images/hotel-bathroom.webp" alt="ห้องน้ำสไตล์ลอฟท์ สะอาด ฝักบัว Rainfall" width="1200" height="1003" loading="lazy" decoding="async">
           <div class="card-label" data-i18n="room_bathroom">ห้องน้ำสะอาด</div>
         </div>
         <div class="gallery-card">
-          <img src="images/hero/hero-room-1.jpg" alt="ห้องพักสแตนดาร์ด Hana House เชียงของ เตียงนอนสะอาด" width="2048" height="1536" loading="lazy">
+          <img src="images/hero/hero-room-1.jpg" alt="ห้องพักสแตนดาร์ด Hana House เชียงของ เตียงนอนสะอาด" width="2048" height="1536" loading="lazy" decoding="async">
           <div class="card-label" data-i18n="room_standard">ห้อง Standard</div>
         </div>
       </div>
@@ -320,9 +337,9 @@
   <!-- Amenities -->
   <section class="section-pad" id="amenities">
     <div class="container">
-      <div class="text-center reveal" style="margin-bottom:1rem">
+      <div class="text-center reveal section-head-compact">
         <p class="about-tag" data-i18n="amenities_tag">สิ่งอำนวยความสะดวก</p>
-        <h2 style="font-family:var(--font-heading);font-size:clamp(1.6rem,3vw,2.4rem)" data-i18n="amenities_title">ครบครันทุกความต้องการ</h2>
+        <h2 class="section-title" data-i18n="amenities_title">ครบครันทุกความต้องการ</h2>
       </div>
       <div class="amenities-list reveal">
         <div class="amenity"><span class="amenity-icon" aria-hidden="true">📶</span><span class="amenity-text" data-i18n="am_wifi">Wi-Fi ความเร็วสูง ฟรีทุกห้อง</span></div>
@@ -338,11 +355,11 @@
   </section>
 
   <!-- Location & Hours -->
-  <section class="section-pad" id="location" style="background:var(--clr-surface)">
+  <section class="section-pad section-surface" id="location">
     <div class="container">
-      <div class="text-center reveal" style="margin-bottom:2rem">
+      <div class="text-center reveal section-head">
         <p class="about-tag" data-i18n="location_tag">ที่ตั้งและเวลาทำการ</p>
-        <h2 style="font-family:var(--font-heading);font-size:clamp(1.6rem,3vw,2.4rem)" data-i18n="location_title">เดินทางมาหาเราได้ง่าย</h2>
+        <h2 class="section-title" data-i18n="location_title">เดินทางมาหาเราได้ง่าย</h2>
       </div>
       <div class="info-grid reveal">
         <div class="info-card">
@@ -395,7 +412,7 @@
         <div>
           <h4>Hana House เชียงของ</h4>
           <p data-i18n="footer_desc">โรงแรมบูติกสไตล์ Soft Loft ตั้งอยู่ใจกลางอำเภอเชียงของ จังหวัดเชียงราย ใกล้ด่านพรมแดนไทย-ลาว พร้อมให้บริการตลอด 24 ชั่วโมง</p>
-          <p style="margin-top:.8rem;color:var(--clr-text)">
+          <p class="footer-nap">
             <strong>Hana House เชียงของ</strong><br>
             109, สถาน, ตำบล สถาน อำเภอ เชียงของ, เชียงราย 57140<br>
             โทร: <a href="tel:0626630332" id="footer-call-link" onclick="return trackCall('tel:0626630332');">062-663-0332</a>
@@ -416,7 +433,7 @@
             <li><a href="https://www.agoda.com/th-th/hana-house/hotel/chiang-rai-th.html?cid=1844104" target="_blank" rel="noopener noreferrer" data-i18n="footer_book_agoda" onclick="return trackAgoda(this.href);">จองผ่าน Agoda</a></li>
             <li><a href="tel:0626630332" data-i18n="footer_book_call" onclick="return trackCall('tel:0626630332');">โทรจองโดยตรง</a></li>
           </ul>
-          <p style="margin-top:1rem"><span data-i18n="footer_open_label">เปิดให้บริการ</span><br><strong class="accent" data-i18n="open_24">24 ชั่วโมง ทุกวัน</strong></p>
+          <p class="footer-open"><span data-i18n="footer_open_label">เปิดให้บริการ</span><br><strong class="accent" data-i18n="open_24">24 ชั่วโมง ทุกวัน</strong></p>
         </div>
       </div>
       <div class="footer-bottom">
@@ -434,195 +451,10 @@
     <a href="https://www.agoda.com/th-th/hana-house/hotel/chiang-rai-th.html?cid=1844104" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="sticky-book-btn" data-i18n="sticky_book" onclick="return trackAgoda(this.href);">จอง Agoda</a>
   </div>
 
-  <!-- JavaScript -->
-  <script>
-    // Accessible mobile drawer menu
-    const hamburger = document.getElementById('hamburger');
-    const navLinks = document.getElementById('navLinks');
-    const navClose = document.getElementById('navClose');
-    const navBackdrop = document.getElementById('navBackdrop');
-
-    function setMenuOpen(open) {
-      navLinks.classList.toggle('open', open);
-      navBackdrop.classList.toggle('open', open);
-      document.body.classList.toggle('nav-open', open);
-      hamburger.setAttribute('aria-expanded', String(open));
-      if (open) {
-        navClose.focus();
-      }
-    }
-
-    hamburger.addEventListener('click', () => setMenuOpen(!navLinks.classList.contains('open')));
-    navClose.addEventListener('click', () => {
-      setMenuOpen(false);
-      hamburger.focus();
-    });
-    navBackdrop.addEventListener('click', () => setMenuOpen(false));
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && navLinks.classList.contains('open')) {
-        setMenuOpen(false);
-        hamburger.focus();
-      }
-    });
-    navLinks.querySelectorAll('a').forEach(link => {
-      link.addEventListener('click', () => setMenuOpen(false));
-    });
-
-    // Scroll reveal
-    const reveals = document.querySelectorAll('.reveal');
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12 });
-    reveals.forEach(el => observer.observe(el));
-
-    // Hero slideshow: bidirectional curtain reveal, timed by the active gold progress bar
-    const hero = document.getElementById('hero');
-    const heroSlides = hero.querySelectorAll('.hero-slide');
-    const heroDots = hero.querySelectorAll('.hero-dot');
-    const heroToggle = hero.querySelector('.hero-toggle');
-    const heroPrev = hero.querySelector('.hero-prev');
-    const heroNext = hero.querySelector('.hero-next');
-    let heroIndex = 0;
-    let heroLeavingTimer = null;
-
-    function getRevealMs() {
-      const val = getComputedStyle(document.documentElement).getPropertyValue('--hero-reveal').trim();
-      return val.endsWith('ms') ? parseFloat(val) : (parseFloat(val) || 1) * 1000;
-    }
-
-    function showHeroSlide(next, dir) {
-      if (next === heroIndex) return;
-      const direction = dir || (next > heroIndex ? 'next' : 'prev');
-
-      // Clean up any in-flight leaving slide so rapid taps/swipes stay responsive
-      if (heroLeavingTimer) {
-        clearTimeout(heroLeavingTimer);
-        heroLeavingTimer = null;
-      }
-      heroSlides.forEach((s, idx) => {
-        if (idx !== heroIndex) s.classList.remove('is-leaving', 'is-active');
-      });
-
-      const prev = heroSlides[heroIndex];
-      const target = heroSlides[next];
-
-      hero.setAttribute('data-dir', direction);
-      target.classList.remove('is-leaving', 'is-active');
-      void target.offsetWidth; // commit offscreen start position for the chosen direction
-
-      prev.classList.remove('is-active');
-      prev.classList.add('is-leaving');
-      target.classList.add('is-active');
-
-      heroDots[heroIndex].classList.remove('is-active');
-      heroDots[heroIndex].removeAttribute('aria-current');
-      heroDots[next].classList.add('is-active');
-      heroDots[next].setAttribute('aria-current', 'true');
-      heroIndex = next;
-
-      heroLeavingTimer = setTimeout(() => {
-        prev.classList.remove('is-leaving');
-        heroLeavingTimer = null;
-      }, getRevealMs());
-    }
-
-    heroDots.forEach((dot, i) => dot.addEventListener('click', () => showHeroSlide(i)));
-    heroPrev.addEventListener('click', () => showHeroSlide((heroIndex + heroSlides.length - 1) % heroSlides.length, 'prev'));
-    heroNext.addEventListener('click', () => showHeroSlide((heroIndex + 1) % heroSlides.length, 'next'));
-
-    // Advance when the bar fills (it pauses on hover and with the pause button);
-    // wait for the next photo if it is still loading
-    hero.addEventListener('animationend', e => {
-      if (e.animationName !== 'heroProgress') return;
-      const from = heroIndex;
-      const next = (from + 1) % heroSlides.length;
-      const img = heroSlides[next].querySelector('img');
-      const advance = () => { if (heroIndex === from) showHeroSlide(next, 'next'); };
-      if (img.complete) advance();
-      else img.addEventListener('load', advance, { once: true });
-    });
-
-    heroToggle.addEventListener('click', () => {
-      heroToggle.setAttribute('aria-pressed', String(hero.classList.toggle('is-paused')));
-    });
-
-    // Swipe left/right on touch screens
-    let heroTouchX = null;
-    let heroTouchY = 0;
-    hero.addEventListener('touchstart', e => {
-      heroTouchX = e.touches[0].clientX;
-      heroTouchY = e.touches[0].clientY;
-    }, { passive: true });
-    hero.addEventListener('touchend', e => {
-      if (heroTouchX === null) return;
-      const dx = e.changedTouches[0].clientX - heroTouchX;
-      const dy = e.changedTouches[0].clientY - heroTouchY;
-      heroTouchX = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-        const dir = dx < 0 ? 'next' : 'prev';
-        const next = (heroIndex + (dx < 0 ? 1 : heroSlides.length - 1)) % heroSlides.length;
-        showHeroSlide(next, dir);
-      }
-    }, { passive: true });
-
-    // Mobile gallery carousel indicator dots
-    const galleryGrid = document.getElementById('galleryGrid');
-    const galleryCards = galleryGrid.querySelectorAll('.gallery-card');
-    const galleryDots = document.querySelectorAll('#galleryDots .gallery-dot');
-
-    galleryDots.forEach((dot, i) => {
-      dot.addEventListener('click', () => {
-        galleryCards[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      });
-    });
-
-    let galleryScrollRaf = null;
-    galleryGrid.addEventListener('scroll', () => {
-      if (galleryScrollRaf) return;
-      galleryScrollRaf = requestAnimationFrame(() => {
-        galleryScrollRaf = null;
-        const center = galleryGrid.scrollLeft + galleryGrid.clientWidth / 2;
-        let closest = 0;
-        let bestDist = Infinity;
-        galleryCards.forEach((card, i) => {
-          const cardCenter = card.offsetLeft + card.offsetWidth / 2;
-          const dist = Math.abs(center - cardCenter);
-          if (dist < bestDist) {
-            bestDist = dist;
-            closest = i;
-          }
-        });
-        galleryDots.forEach((dot, i) => {
-          const active = i === closest;
-          dot.classList.toggle('is-active', active);
-          if (active) dot.setAttribute('aria-current', 'true');
-          else dot.removeAttribute('aria-current');
-        });
-      });
-    }, { passive: true });
-
-    // Mobile sticky quick-action bar appears after scrolling past hero
-    const mobileActionBar = document.getElementById('mobileActionBar');
-    const heroActions = hero.querySelector('.hero-actions');
-    if (mobileActionBar && heroActions && 'IntersectionObserver' in window) {
-      const stickyObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          const pastHeroActions = !entry.isIntersecting && entry.boundingClientRect.top < 0;
-          mobileActionBar.classList.toggle('is-visible', pastHeroActions);
-        });
-      }, { threshold: 0 });
-      stickyObserver.observe(heroActions);
-    }
-  </script>
-
-  <!-- i18n Translation System -->
-  <script src="i18n.js?v=3"></script>
-  <script src="reviews/review-popup.js?v=4" defer></script>
+  <!-- Deferred Application Scripts (parallel fetch, deterministic execution order) -->
+  <script src="i18n.js?v=4" defer></script>
+  <script src="app.js?v=1" defer></script>
+  <script src="reviews/review-popup.js?v=5" defer></script>
 
 </body>
 </html>

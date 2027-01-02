@@ -1,20 +1,21 @@
 /**
  * Hana House Chiang Khong — Isolated Social Proof Review Popup (v3.1 Final Audited)
  * - Strictly isolated module (zero edits to style.css / i18n.js / gtag / JSON-LD)
- * - Fetches reviews/reviews-log.json (fails silently on error)
+ * - Fetches reviews/reviews-log.json off the critical path (fails silently on error)
  * - Displays ONLY production_gate_status === "approved" & 100% verbatim original text
- * - Final Audit Fixes:
- *   * Breakpoint synced to <=768px (matches #mobileActionBar in style.css)
- *   * Clean canonical Agoda URL (aligned with index.html canonical link)
- *   * Real DOM overflow check for "Tap to read full" badge
- *   * Horizontal-only swipe-to-dismiss (zero conflict with native vertical scroll)
- *   * Focus management + overscroll containment in Bottom Sheet
+ * - Stability & Performance Hardening:
+ *   * Deferred post-load idle fetch (preserves exact 12s desktop / 1.8s mobile UX timing)
+ *   * Cached DOM references & MediaQueryList (zero hot-path DOM/matchMedia churn)
+ *   * Full listener, observer, timer, and rAF teardown on dismiss or session completion
+ *   * Cancellable focus timer, fetch abort timeout, and defensive URL validation
  */
 (function () {
   'use strict';
 
   if (window.__HH_SP_MOUNTED__) return;
   window.__HH_SP_MOUNTED__ = true;
+
+  var pageBootStart = Date.now();
 
   var CONFIG = {
     logUrl: 'reviews/reviews-log.json',
@@ -23,6 +24,7 @@
     displayMs: 6000,
     intervalMs: 25000,
     maxPerSession: 4,
+    fetchTimeoutMs: 10000,
     storageKey: 'hh_sp_dismissed_v3'
   };
 
@@ -67,6 +69,10 @@
     trip: 'https://th.trip.com/hotels/cityname-hotel-detail-134177114/hotelname/',
     google: 'https://maps.google.com/?q=20.2194436,100.3975142'
   };
+
+  function safeHttpUrl(url, fallback) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : fallback;
+  }
 
   function getLangKey() {
     var raw = (document.documentElement.lang || 'th').toLowerCase();
@@ -131,7 +137,14 @@
   }
 
   function isDrawerOpen() {
-    return document.body && document.body.classList.contains('nav-open');
+    return !!(document.body && document.body.classList.contains('nav-open'));
+  }
+
+  function ensureStylesheetActive() {
+    var cssLink = document.getElementById('hh-sp-css');
+    if (cssLink && cssLink.media !== 'all') {
+      cssLink.media = 'all';
+    }
   }
 
   function buildMarkup() {
@@ -186,16 +199,32 @@
 
   function mountWidget(reviews, platformUrls) {
     if (!reviews.length || !document.body) return;
+    ensureStylesheetActive();
     buildMarkup();
 
+    // Cache all DOM references once to eliminate hot-path queries
     var box = document.getElementById('hh-social-proof');
+    var logoBox = document.getElementById('hh-sp-logo-box');
+    var scoreEl = document.getElementById('hh-sp-score');
+    var subEl = document.getElementById('hh-sp-sub');
+    var authorEl = document.getElementById('hh-sp-author');
+    var quoteEl = document.getElementById('hh-sp-quote');
     var bodyEl = document.getElementById('hh-sp-body');
     var bar = document.getElementById('hh-sp-bar');
     var closeBtn = document.getElementById('hh-sp-close');
     var moreEl = document.getElementById('hh-sp-more');
     var sheet = document.getElementById('hh-sp-sheet');
+    var shLogo = document.getElementById('hh-sp-sh-logo');
+    var shAuthor = document.getElementById('hh-sp-sh-author');
+    var shMeta = document.getElementById('hh-sp-sh-meta');
+    var shTitle = document.getElementById('hh-sp-sh-title');
+    var shBody = document.getElementById('hh-sp-sheet-body');
+    var shBadge = document.getElementById('hh-sp-sh-badge');
     var sheetCloseBtn = document.getElementById('hh-sp-sh-close');
     var sheetCta = document.getElementById('hh-sp-sheet-cta');
+    var mobileBar = document.getElementById('mobileActionBar');
+    var navbar = document.getElementById('navbar');
+    var langSwitcher = document.getElementById('lang-switcher');
 
     if (!box || !bodyEl || !bar || !closeBtn || !sheet) return;
 
@@ -207,21 +236,93 @@
     var activeRev = null;
     var hideTimer = null;
     var nextTimer = null;
+    var focusTimer = null;
     var topRaf = null;
+    var overflowRaf = null;
     var remainingMs = CONFIG.displayMs;
     var startedAt = 0;
     var isVisible = false;
     var isPaused = false;
     var sheetOpen = false;
     var dismissed = false;
+    var tornDown = false;
     var lastFocusedEl = null;
+
+    // Cache mobile viewport state via a single MediaQueryList
+    var mobileMql = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 768px)')
+      : null;
+    var isMobileViewport = mobileMql ? mobileMql.matches : window.innerWidth <= 768;
+
+    function isMobileBarMode() {
+      return !!(mobileBar && isMobileViewport);
+    }
+
+    function isMobileBarVisible() {
+      return !!(mobileBar && mobileBar.classList.contains('is-visible'));
+    }
+
+    // Track observers & global listeners for clean teardown
+    var mobileBarObserver = null;
+    var bodyObserver = null;
+    var langObserver = null;
+
+    function disconnectMobileBarObserver() {
+      if (mobileBarObserver) {
+        mobileBarObserver.disconnect();
+        mobileBarObserver = null;
+      }
+    }
+
+    function maybeTeardown() {
+      if (tornDown || isVisible || sheetOpen) return;
+      if (!dismissed && shown < CONFIG.maxPerSession) return;
+      tornDown = true;
+
+      clearTimeout(hideTimer);
+      clearTimeout(nextTimer);
+      clearTimeout(focusTimer);
+      if (topRaf) {
+        cancelAnimationFrame(topRaf);
+        topRaf = null;
+      }
+      if (overflowRaf) {
+        cancelAnimationFrame(overflowRaf);
+        overflowRaf = null;
+      }
+
+      disconnectMobileBarObserver();
+      if (bodyObserver) {
+        bodyObserver.disconnect();
+        bodyObserver = null;
+      }
+      if (langObserver) {
+        langObserver.disconnect();
+        langObserver = null;
+      }
+
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', onKeydown);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mobileMql) {
+        if (typeof mobileMql.removeEventListener === 'function') {
+          mobileMql.removeEventListener('change', onMobileMediaChange);
+        } else if (typeof mobileMql.removeListener === 'function') {
+          mobileMql.removeListener(onMobileMediaChange);
+        }
+      }
+      if (langSwitcher && !('MutationObserver' in window)) {
+        langSwitcher.removeEventListener('change', onLangSwitcherFallback);
+      }
+    }
 
     function syncChromeLabels() {
       var L = getLabels();
       moreEl.textContent = L.tapMore;
       closeBtn.setAttribute('aria-label', L.closeToast);
       sheetCloseBtn.setAttribute('aria-label', L.closeSheet);
-      document.getElementById('hh-sp-sh-badge').textContent = L.verified;
+      shBadge.textContent = L.verified;
       if (activeRev) {
         sheetCta.textContent = L.verifyOn + activeRev.platform + ' ↗';
       }
@@ -243,10 +344,13 @@
       }
     }
 
+    function onLangSwitcherFallback() {
+      setTimeout(onLanguageChange, 0);
+    }
+
     var lastTopPx = -1;
     function syncMobileTopOffset() {
       if (!isMobileBarMode()) return;
-      var navbar = document.getElementById('navbar');
       var topPx = 12;
       if (navbar) {
         var rect = navbar.getBoundingClientRect();
@@ -307,14 +411,19 @@
       // Commit start transform across Blink/WebKit/Gecko before starting GPU transition
       void window.getComputedStyle(bar).transform;
 
-      if (!isPaused && isVisible && !sheetOpen && !document.hidden && !isDrawerOpen()) {
-        setBarScale(0, ms);
+      if (isPaused || !isVisible || sheetOpen || document.hidden || isDrawerOpen()) {
+        isPaused = true;
+        return;
       }
+
+      setBarScale(0, ms);
 
       hideTimer = setTimeout(function () {
         setToastVisible(false);
         if (!dismissed && shown < CONFIG.maxPerSession) {
           nextTimer = setTimeout(showNext, CONFIG.intervalMs);
+        } else {
+          maybeTeardown();
         }
       }, ms);
     }
@@ -344,24 +453,11 @@
       try {
         sessionStorage.setItem(CONFIG.storageKey, '1');
       } catch (e) {}
+      maybeTeardown();
     }
 
     var activated = false;
     var sheetOpenedAt = 0;
-
-    function isMobileBarMode() {
-      var mobileBar = document.getElementById('mobileActionBar');
-      if (!mobileBar) return false;
-      if (typeof window.matchMedia === 'function') {
-        return window.matchMedia('(max-width: 768px)').matches;
-      }
-      return window.innerWidth <= 768;
-    }
-
-    function isMobileBarVisible() {
-      var mobileBar = document.getElementById('mobileActionBar');
-      return !!(mobileBar && mobileBar.classList.contains('is-visible'));
-    }
 
     function tryActivate(delayMs) {
       if (activated || dismissed) return;
@@ -373,39 +469,45 @@
 
     function openSheet(r) {
       if (!r) return;
+      clearTimeout(focusTimer);
       lastFocusedEl = document.activeElement;
       sheetOpen = true;
       sheetOpenedAt = Date.now();
       pauseTimer();
 
       var L = getLabels();
-      var logoKey = resolveLogoKey(r.platform);
-      var shLogo = document.getElementById('hh-sp-sh-logo');
+      var platformName = String(r.platform || '');
+      var authorName = String(r.author || '');
+      var logoKey = resolveLogoKey(platformName);
       shLogo.setAttribute('data-platform', logoKey);
       shLogo.innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
-      document.getElementById('hh-sp-sh-author').textContent = r.author + (r.country ? ' (' + r.country + ')' : '');
+      shAuthor.textContent = authorName + (r.country ? ' (' + r.country + ')' : '');
 
-      var metaParts = [r.platform, formatScore(r.rating, r.scale), r.date];
+      var metaParts = [platformName, formatScore(r.rating, r.scale), r.date];
       if (r.guest_type) metaParts.push(r.guest_type);
-      document.getElementById('hh-sp-sh-meta').textContent = metaParts.filter(Boolean).join(' · ');
+      shMeta.textContent = metaParts.filter(Boolean).join(' · ');
 
-      var titleEl = document.getElementById('hh-sp-sh-title');
       if (r.title) {
-        titleEl.textContent = '“' + r.title + '”';
-        titleEl.style.display = 'block';
+        shTitle.textContent = '“' + r.title + '”';
+        shTitle.style.display = 'block';
       } else {
-        titleEl.style.display = 'none';
+        shTitle.style.display = 'none';
       }
 
-      document.getElementById('hh-sp-sheet-body').textContent = r.text;
-      document.getElementById('hh-sp-sh-badge').textContent = L.verified;
+      shBody.textContent = r.text;
+      shBadge.textContent = L.verified;
 
-      sheetCta.href = platformUrls[logoKey] || DEFAULT_URLS[logoKey] || DEFAULT_URLS.agoda;
-      sheetCta.textContent = L.verifyOn + r.platform + ' ↗';
+      sheetCta.href = safeHttpUrl(
+        platformUrls[logoKey],
+        DEFAULT_URLS[logoKey] || DEFAULT_URLS.agoda
+      );
+      sheetCta.textContent = L.verifyOn + platformName + ' ↗';
 
       sheet.classList.add('is-open');
       sheet.setAttribute('aria-hidden', 'false');
-      setTimeout(function () {
+      focusTimer = setTimeout(function () {
+        focusTimer = null;
+        if (!sheetOpen) return;
         try {
           sheetCloseBtn.focus({ preventScroll: true });
         } catch (e) {
@@ -416,20 +518,25 @@
 
     function closeSheet() {
       if (!sheetOpen) return;
+      clearTimeout(focusTimer);
+      focusTimer = null;
       sheetOpen = false;
       sheet.classList.remove('is-open');
       sheet.setAttribute('aria-hidden', 'true');
       if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-        try { lastFocusedEl.focus({ preventScroll: true }); } catch (e) {
+        try {
+          lastFocusedEl.focus({ preventScroll: true });
+        } catch (e) {
           try { lastFocusedEl.focus(); } catch (err) {}
         }
       }
       lastFocusedEl = null;
       resumeTimer();
+      maybeTeardown();
     }
 
     function showNext() {
-      if (dismissed || shown >= CONFIG.maxPerSession) return;
+      if (dismissed || shown >= CONFIG.maxPerSession || !queue.length) return;
       if (shown === 0 && isMobileBarMode() && !isMobileBarVisible()) {
         activated = false;
         return;
@@ -442,17 +549,18 @@
       var r = queue[idx % queue.length];
       activeRev = r;
       if (r && r.log_id) shownIds[r.log_id] = true;
-      var logoKey = resolveLogoKey(r.platform);
+      var platformName = String(r.platform || '');
+      var authorName = String(r.author || '');
+      var logoKey = resolveLogoKey(platformName);
       var compact = r.text.replace(/\s*\n\s*/g, ' ');
       var line = r.title ? '“' + r.title + '” — ' + compact : '“' + compact + '”';
 
-      var logoBox = document.getElementById('hh-sp-logo-box');
       logoBox.setAttribute('data-platform', logoKey);
       logoBox.innerHTML = PLATFORM_LOGOS[logoKey] || PLATFORM_LOGOS.google;
-      document.getElementById('hh-sp-score').textContent = formatScore(r.rating, r.scale);
-      document.getElementById('hh-sp-sub').textContent = '· ' + r.platform + (r.date ? ' · ' + r.date : '');
-      document.getElementById('hh-sp-author').textContent = r.author + ':';
-      document.getElementById('hh-sp-quote').textContent = line;
+      scoreEl.textContent = formatScore(r.rating, r.scale);
+      subEl.textContent = '· ' + platformName + (r.date ? ' · ' + r.date : '');
+      authorEl.textContent = authorName + ':';
+      quoteEl.textContent = line;
 
       syncChromeLabels();
       syncMobileTopOffset();
@@ -463,9 +571,16 @@
       shown++;
       idx++;
 
+      // First mobile activation succeeded — no longer need to observe #mobileActionBar
+      if (shown === 1) {
+        disconnectMobileBarObserver();
+      }
+
       // Measure real rendered DOM truncation after layout
-      requestAnimationFrame(function () {
-        updateOverflowHint(r.text);
+      if (overflowRaf) cancelAnimationFrame(overflowRaf);
+      overflowRaf = requestAnimationFrame(function () {
+        overflowRaf = null;
+        if (isVisible) updateOverflowHint(r.text);
       });
 
       scheduleHide(CONFIG.displayMs);
@@ -546,64 +661,85 @@
       if (e.target === sheet && Date.now() - sheetOpenedAt > 300) closeSheet();
     });
 
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeSheet();
-    });
+    function onKeydown(e) {
+      if (e.key === 'Escape' && sheetOpen) closeSheet();
+    }
 
-    document.addEventListener('visibilitychange', function () {
+    function onVisibilityChange() {
       if (document.hidden) pauseTimer();
       else resumeTimer();
-    });
+    }
 
-    // Keep mobile top toast cleanly positioned below sticky #navbar & check activation on scroll/resize
-    window.addEventListener('scroll', function () {
+    function onScroll() {
+      if (!isMobileViewport) return;
       if (isVisible) scheduleTopSync();
-      if (!activated && isMobileBarMode() && isMobileBarVisible()) {
+      if (!activated && isMobileBarVisible()) {
         tryActivate(CONFIG.mobileActivateDelayMs);
       }
-    }, { passive: true });
-    window.addEventListener('resize', function () {
-      scheduleTopSync();
+    }
+
+    function onResize() {
+      if (!mobileMql) {
+        isMobileViewport = window.innerWidth <= 768;
+      }
+      if (isMobileViewport) {
+        scheduleTopSync();
+      }
       if (!activated) {
         if (!isMobileBarMode()) {
-          tryActivate(CONFIG.initialDelayMs);
+          var remainingDesktopDelay = Math.max(0, CONFIG.initialDelayMs - (Date.now() - pageBootStart));
+          tryActivate(remainingDesktopDelay);
         } else if (isMobileBarVisible()) {
           tryActivate(CONFIG.mobileActivateDelayMs);
         }
       }
-    }, { passive: true });
+    }
+
+    function onMobileMediaChange(e) {
+      isMobileViewport = !!e.matches;
+      onResize();
+    }
+
+    document.addEventListener('keydown', onKeydown);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    if (mobileMql) {
+      if (typeof mobileMql.addEventListener === 'function') {
+        mobileMql.addEventListener('change', onMobileMediaChange);
+      } else if (typeof mobileMql.addListener === 'function') {
+        mobileMql.addListener(onMobileMediaChange);
+      }
+    }
 
     // Observe #mobileActionBar (activation gate on mobile), body.nav-open, and <html lang>
     if ('MutationObserver' in window) {
-      var mobileBar = document.getElementById('mobileActionBar');
       if (mobileBar) {
-        new MutationObserver(function () {
+        mobileBarObserver = new MutationObserver(function () {
           if (isMobileBarVisible()) {
             tryActivate(CONFIG.mobileActivateDelayMs);
           }
-        }).observe(mobileBar, {
+        });
+        mobileBarObserver.observe(mobileBar, {
           attributes: true,
           attributeFilter: ['class']
         });
       }
-      new MutationObserver(function () {
+      bodyObserver = new MutationObserver(function () {
         if (isDrawerOpen()) pauseTimer();
         else resumeTimer();
-      }).observe(document.body, {
+      });
+      bodyObserver.observe(document.body, {
         attributes: true,
         attributeFilter: ['class']
       });
-      new MutationObserver(onLanguageChange).observe(document.documentElement, {
+      langObserver = new MutationObserver(onLanguageChange);
+      langObserver.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['lang']
       });
-    }
-
-    var langSwitcher = document.getElementById('lang-switcher');
-    if (langSwitcher) {
-      langSwitcher.addEventListener('change', function () {
-        setTimeout(onLanguageChange, 0);
-      });
+    } else if (langSwitcher) {
+      langSwitcher.addEventListener('change', onLangSwitcherFallback);
     }
 
     syncChromeLabels();
@@ -613,13 +749,31 @@
         tryActivate(CONFIG.mobileActivateDelayMs);
       }
     } else {
-      tryActivate(CONFIG.initialDelayMs);
+      var remainingInitialDelay = Math.max(0, CONFIG.initialDelayMs - (Date.now() - pageBootStart));
+      tryActivate(remainingInitialDelay);
     }
   }
 
+  var booted = false;
+  function onEarlyScroll() {
+    boot();
+  }
+
   function boot() {
+    if (booted) return;
+    booted = true;
+    window.removeEventListener('scroll', onEarlyScroll);
     if (typeof window.fetch !== 'function') return;
-    fetch(CONFIG.logUrl, { credentials: 'same-origin' })
+
+    var controller = typeof window.AbortController === 'function' ? new AbortController() : null;
+    var timeoutId = controller
+      ? setTimeout(function () { controller.abort(); }, CONFIG.fetchTimeoutMs)
+      : null;
+
+    var fetchOpts = { credentials: 'same-origin' };
+    if (controller) fetchOpts.signal = controller.signal;
+
+    fetch(CONFIG.logUrl, fetchOpts)
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -628,8 +782,8 @@
         if (!data || !Array.isArray(data.reviews)) return;
         var summaries = data.platform_summaries || {};
         var platformUrls = {
-          agoda: (summaries.agoda && summaries.agoda.url) || DEFAULT_URLS.agoda,
-          trip: (summaries.trip_com && summaries.trip_com.url) || DEFAULT_URLS.trip,
+          agoda: safeHttpUrl(summaries.agoda && summaries.agoda.url, DEFAULT_URLS.agoda),
+          trip: safeHttpUrl(summaries.trip_com && summaries.trip_com.url, DEFAULT_URLS.trip),
           google: DEFAULT_URLS.google
         };
         var approved = data.reviews.filter(function (r) {
@@ -648,12 +802,34 @@
       })
       .catch(function () {
         // Fail silently — never break the host website
+      })
+      .then(function () {
+        if (timeoutId) clearTimeout(timeoutId);
       });
   }
 
+  // Defer JSON fetch off the critical load path while preserving exact 12s / 1.8s UX timing
+  function scheduleBoot() {
+    var bootAfterLoad = function () {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(boot, { timeout: 1200 });
+      } else {
+        setTimeout(boot, 250);
+      }
+    };
+
+    if (document.readyState === 'complete') {
+      bootAfterLoad();
+    } else {
+      window.addEventListener('load', bootAfterLoad, { once: true });
+      // Also boot immediately if user scrolls early on mobile before window.load finishes
+      window.addEventListener('scroll', onEarlyScroll, { passive: true, once: true });
+    }
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', scheduleBoot, { once: true });
   } else {
-    boot();
+    scheduleBoot();
   }
 })();
